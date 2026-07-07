@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/">
+        <file>icons/instance_icon_placeholder.png</file>
+        <file>icons/playerhead_placeholder.png</file>
+        <file>icons/miot_launcher.png</file>
+    </qresource>
+</RCC>

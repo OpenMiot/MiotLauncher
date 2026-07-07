@@ -1,6 +1,6 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.14)
 
-project(MiotLauncher VERSION 0.1 LANGUAGES CXX)
+project(MiotLauncher VERSION 0.0.2 LANGUAGES CXX)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
@@ -9,75 +9,52 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/thirdparty)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-set(PROJECT_SOURCES
-        main.cpp
-        mainwindow.cpp
-        mainwindow.h
-        mainwindow.ui
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets Network)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets Network)
+
+include(FetchContent)
+
+# --- 1. Скачиваем и собираем ZLIB ---
+FetchContent_Declare(
+    zlib
+    GIT_REPOSITORY https://github.com/madler/zlib
+    GIT_TAG        v1.3.2
 )
 
-if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
-    qt_add_executable(MiotLauncher
-        MANUAL_FINALIZATION
-        ${PROJECT_SOURCES}
-        accountsmanager.h accountsmanager.cpp
-        account.h account.cpp
-        resources.qrc
-    )
-# Define target properties for Android with Qt 6 as:
-#    set_property(TARGET MiotLauncher APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
-#                 ${CMAKE_CURRENT_SOURCE_DIR}/android)
-# For more information, see https://doc.qt.io/qt-6/qt-add-executable.html#target-creation
-else()
-    if(ANDROID)
-        add_library(MiotLauncher SHARED
-            ${PROJECT_SOURCES}
-        )
-# Define properties for Android with Qt 5 after find_package() calls as:
-#    set(ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android")
-    else()
-        add_executable(MiotLauncher
-            ${PROJECT_SOURCES}
-        )
-    endif()
+# Переводим zlib в статический режим
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(zlib)
+
+# Инициализируем переменные путей zlib_SOURCE_DIR и zlib_BINARY_DIR
+FetchContent_GetProperties(zlib)
+
+# Прописываем пути в кэш CMake, чтобы внутренний поиск QuaZip их гарантированно увидел
+set(ZLIB_INCLUDE_DIR "${zlib_SOURCE_DIR};${zlib_BINARY_DIR}" CACHE PATH "Path to ZLIB includes" FORCE)
+set(ZLIB_LIBRARY zlibstatic CACHE FILEPATH "Path to ZLIB library" FORCE)
+
+# Создаем глобальный алиас для совместимости
+if(NOT TARGET ZLIB::ZLIB)
+    add_library(ZLIB::ZLIB ALIAS zlibstatic)
 endif()
 
-target_link_libraries(MiotLauncher PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)
 
-set_target_properties(MiotLauncher PROPERTIES
-    MACOSX_BUNDLE_GUI_IDENTIFIER my.example.com
-    MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
-    MACOSX_BUNDLE TRUE
-    WIN32_EXECUTABLE TRUE
+# --- 2. Настраиваем и скачиваем QuaZip ---
+set(QUAZIP_USE_QT_ZLIB OFF CACHE BOOL "Use ZLIB from Qt" FORCE)
+set(QUAZIP_QT_MAJOR_VERSION 6 CACHE STRING "Qt version to use")
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build static libraries" FORCE)
+
+FetchContent_Declare(
+    quazip
+    GIT_REPOSITORY https://github.com/stachenov/quazip
+    GIT_TAG        v1.7.2
 )
+
+FetchContent_MakeAvailable(quazip)
+
+add_subdirectory(src)
 
 install(TARGETS MiotLauncher
-    BUNDLE DESTINATION .
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
-
-if(QT_VERSION_MAJOR EQUAL 6)
-    qt_finalize_executable(MiotLauncher)
-endif()
-
-# Автоматическое копирование Qt DLL для запуска программы
-if(WIN32)
-    # Ищем утилиту windeployqt в папке Qt
-    find_program(WINDEPLOYQT_EXECUTABLE windeployqt 
-                 HINTS "${CMAKE_PREFIX_PATH}/bin")
-                 
-    if(WINDEPLOYQT_EXECUTABLE)
-        # Настраиваем копирование библиотек после успешной сборки
-        add_custom_command(TARGET MiotLauncher POST_BUILD
-            COMMAND ${WINDEPLOYQT_EXECUTABLE} 
-                    --no-compiler-runtime 
-                    --verbose 1 
-                    \"$<TARGET_FILE:MiotLauncher>\"
-            COMMENT "Копирование библиотек Qt (windeployqt)..."
-        )
-    endif()
-endif()
+        BUNDLE DESTINATION .
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})

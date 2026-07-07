@@ -11,11 +11,11 @@ class Account
 public:
     Account(json account);
     QString getType() const;
-    QString getUsername() const;
+    QString getPlayerName() const;
 
 private:
     QString type;
-    QString username;
+    QString playerName;
 };
 
 #endif // ACCOUNT_H

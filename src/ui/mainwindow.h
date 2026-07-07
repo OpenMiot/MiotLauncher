@@ -4,7 +4,8 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <filesystem>
-#include "accountsmanager.h"
+#include "../network/downloader.h"
+#include "../utils/accountsmanager.h"
 
 namespace fs = std::filesystem;
 QT_BEGIN_NAMESPACE
@@ -19,10 +20,14 @@ public:
     MainWindow(QWidget *parent = nullptr);
     ~MainWindow();
 
+private slots:
+    void on_createInstanceButton_clicked();
+
 private:
     Ui::MainWindow *ui;
     QMenu *accountSwitcher;
     fs::path appdata;
     AccountsManager accountsManager;
+    Downloader* downloader;
 };
 #endif // MAINWINDOW_H

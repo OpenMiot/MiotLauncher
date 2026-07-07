@@ -3,7 +3,7 @@
 
 #include <nlohmann/json.hpp>
 #include <vector>
-#include "account.h"
+#include "../core/account.h"
 #include <QString>
 #include <filesystem>
 

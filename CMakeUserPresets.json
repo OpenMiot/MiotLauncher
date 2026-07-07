@@ -38,5 +38,12 @@
     "qt-project.org/Presets": {
       "checksum": "kzy5E63d4vgbmugQwr7FSMTsMZw="
     }
-  }
+  },
+  "buildPresets": [
+    {
+      "name": "parallel-build",
+      "configurePreset": "default",
+      "jobs": 0
+    }
+  ]
 }

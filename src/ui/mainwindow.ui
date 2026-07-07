@@ -31,7 +31,7 @@
        </property>
        <layout class="QGridLayout" name="gridLayout_2">
         <item row="0" column="0">
-         <widget class="QListView" name="instancesListView"/>
+         <widget class="QListWidget" name="instancesListWidget"/>
         </item>
        </layout>
       </widget>
@@ -44,6 +44,11 @@
         <widget class="QPushButton" name="playInstanceButton">
          <property name="cursor">
           <cursorShape>PointingHandCursor</cursorShape>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">background: green;
+padding: 5px;
+font-size: 16px;</string>
          </property>
          <property name="text">
           <string>Играть</string>
@@ -132,6 +137,16 @@
         </widget>
        </item>
        <item>
+        <widget class="QPushButton" name="foldersButton">
+         <property name="text">
+          <string>Папки</string>
+         </property>
+         <property name="icon">
+          <iconset theme="QIcon::ThemeIcon::FolderOpen"/>
+         </property>
+        </widget>
+       </item>
+       <item>
         <widget class="QPushButton" name="openSettingsButton">
          <property name="cursor">
           <cursorShape>PointingHandCursor</cursorShape>
@@ -160,7 +175,7 @@
        <item>
         <widget class="QPushButton" name="accountSwitcherButton">
          <property name="text">
-          <string>PushButton</string>
+          <string>Управление аккаунтами...</string>
          </property>
         </widget>
        </item>
