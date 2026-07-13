@@ -1,23 +1,54 @@
 #include "downloader.h"
 
-Downloader::Downloader(QWidget *parent) : QObject(parent), activeDownloads(0){
+Downloader::Downloader(QObject *parent)
+    : QObject(parent)
+    , activeDownloads(0){
     manager = new QNetworkAccessManager(this);
-    downloaderProgressDialog = new DownloaderProgressDialog(parent);
 }
 
 void Downloader::startDownload(const QUrl &url, const QString &fileName){
+    return startDownload(
+        url,
+        [fileName](const QByteArray& data){
+            QFile file(fileName);
+            if(!file.open(QIODevice::WriteOnly)) return;
+            file.write(data);
+            file.flush();
+            file.close();
+        },
+        [](const QString errorString){
+
+        }
+    );
+}
+
+void Downloader::startDownload(const QUrl &url, std::function<void(const QByteArray&)> callback, std::function<void(QString)> errorCallback){
+    if (activeDownloads < MAX_CONCURRENT) {
+        doStartDownload(url, callback, errorCallback);
+    } else {
+        pendingQueue.append({url, callback, errorCallback});
+    }
+}
+
+void Downloader::doStartDownload(const QUrl &url, std::function<void(const QByteArray&)> callback, std::function<void(QString)> errorCallback){
+    activeDownloads++;
+
     QNetworkRequest request(url);
     QNetworkReply *reply = manager->get(request);
 
-    QFile *file = new QFile(fileName);
-    file->open(QIODevice::WriteOnly);
-    reply->setProperty("file", QVariant::fromValue(file));
+    emit downloadStarted(url, activeDownloads);
 
-    activeDownloads++;
-
-    downloaderProgressDialog->open();
-
-    connect(reply, &QNetworkReply::finished, this, &Downloader::onDownloadFinished);
+    connect(reply, &QNetworkReply::finished, this,
+        [reply, callback, errorCallback, this](){
+            if (reply->error() == QNetworkReply::NoError) {
+                callback(reply->readAll());
+            } else {
+                errorCallback(reply->errorString());
+            }
+            onDownloadFinished();
+            reply->deleteLater();
+        }
+    );
 }
 
 QNetworkAccessManager *Downloader::getManager(){
@@ -25,22 +56,14 @@ QNetworkAccessManager *Downloader::getManager(){
 }
 
 void Downloader::onDownloadFinished(){
-    QNetworkReply *reply = qobject_cast<QNetworkReply*>(sender());
-    if (!reply) return;
+    activeDownloads--;
 
-    QFile *file = qvariant_cast<QFile*>(reply->property("file"));
-    if (reply->error() == QNetworkReply::NoError) {
-        file->write(reply->readAll());
-        file->flush();
+    if(!pendingQueue.isEmpty() && activeDownloads < MAX_CONCURRENT){
+        PendingRequest req = pendingQueue.takeFirst();
+        doStartDownload(req.url, req.callback, req.errorCallback);
     }
 
-    file->close();
-    delete file;
-    reply->deleteLater();
-
-    activeDownloads--;
-    if (activeDownloads == 0) {
-        downloaderProgressDialog->hide();
+    if(activeDownloads == 0){
         emit allDownloadsFinished();
     }
 }

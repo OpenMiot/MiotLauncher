@@ -25,6 +25,7 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
         ui/dialogs/createinstancewindow.h ui/dialogs/createinstancewindow.cpp ui/dialogs/createinstancewindow.ui
         network/downloader.h network/downloader.cpp
         ui/dialogs/downloaderprogressdialog.h ui/dialogs/downloaderprogressdialog.cpp ui/dialogs/downloaderprogressdialog.ui
+        utils/minecraftlauncher.h utils/minecraftlauncher.cpp
     )
 
     target_include_directories(MiotLauncher PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
@@ -56,6 +57,7 @@ set_target_properties(MiotLauncher PROPERTIES
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
     MACOSX_BUNDLE TRUE
     WIN32_EXECUTABLE TRUE
+    OUTPUT_NAME "MiotLauncher"
 )
 
 install(TARGETS MiotLauncher

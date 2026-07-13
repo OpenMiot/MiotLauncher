@@ -38,7 +38,7 @@
      </widget>
     </item>
     <item row="2" column="4">
-     <widget class="QWidget" name="widget_2" native="true">
+     <widget class="QWidget" name="rightPane" native="true">
       <layout class="QVBoxLayout" name="verticalLayout">
        <item>
         <widget class="QPushButton" name="playInstanceButton">
@@ -88,6 +88,16 @@ font-size: 16px;</string>
          </property>
          <property name="icon">
           <iconset theme="QIcon::ThemeIcon::MailMessageNew"/>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="openMinecraftFolder">
+         <property name="text">
+          <string>Папка .minecraft</string>
+         </property>
+         <property name="icon">
+          <iconset theme="QIcon::ThemeIcon::FolderOpen"/>
          </property>
         </widget>
        </item>

@@ -2,9 +2,12 @@
 #define CREATEINSTANCEWINDOW_H
 
 #include <QDialog>
+#include <QSystemTrayIcon>
 #include <nlohmann/json.hpp>
-#include "../../network/downloader.h"
+#include "downloaderprogressdialog.h"
+#include "../mainwindow.h"
 #include <filesystem>
+#include <QPointer>
 
 using json = nlohmann::json;
 namespace fs = std::filesystem;
@@ -18,7 +21,7 @@ class CreateInstanceWindow : public QDialog
     Q_OBJECT
 
 public:
-    CreateInstanceWindow(const fs::path& appdata, Downloader* downloader, QWidget *parent = nullptr);
+    CreateInstanceWindow(const fs::path& appdata, DownloaderProgressDialog* downloaderProgressDialog, QSystemTrayIcon *trayIcon, QPointer<MainWindow> parent);
     ~CreateInstanceWindow();
 
 private slots:
@@ -29,10 +32,12 @@ private slots:
 private:
     Ui::CreateInstanceWindow *ui;
     const fs::path appdata;
-    Downloader* downloader;
+    DownloaderProgressDialog *downloaderProgressDialog;
+    QSystemTrayIcon *trayIcon;
     json versionsManifest;
     json versions;
     json selectedVersion;
+    QPointer<MainWindow> mainWindow;
 };
 
 #endif // CREATEINSTANCEWINDOW_H
