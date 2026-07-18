@@ -26,6 +26,8 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
         network/downloader.h network/downloader.cpp
         ui/dialogs/downloaderprogressdialog.h ui/dialogs/downloaderprogressdialog.cpp ui/dialogs/downloaderprogressdialog.ui
         utils/minecraftlauncher.h utils/minecraftlauncher.cpp
+        ui/visuals/fluent.h ui/visuals/fluent.cpp
+        core/json_overloads.h
     )
 
     target_include_directories(MiotLauncher PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
@@ -51,6 +53,10 @@ endif()
 
 target_link_libraries(MiotLauncher PRIVATE Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Network zlibstatic QuaZip::QuaZip)
 
+if(WIN32)
+    target_link_libraries(MiotLauncher PRIVATE user32)
+endif()
+
 set_target_properties(MiotLauncher PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER launcher.miot.ru
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
@@ -68,20 +74,17 @@ if(QT_VERSION_MAJOR EQUAL 6)
     qt_finalize_executable(MiotLauncher)
 endif()
 
-# Автоматическое копирование Qt DLL для запуска программы
 if(WIN32)
-    # Ищем утилиту windeployqt в папке Qt
     find_program(WINDEPLOYQT_EXECUTABLE windeployqt
                  HINTS "${CMAKE_PREFIX_PATH}/bin")
 
     if(WINDEPLOYQT_EXECUTABLE)
-        # Настраиваем копирование библиотек после успешной сборки
         add_custom_command(TARGET MiotLauncher POST_BUILD
             COMMAND ${WINDEPLOYQT_EXECUTABLE}
                     --no-compiler-runtime
                     --verbose 1
                     \"$<TARGET_FILE:MiotLauncher>\"
-            COMMENT "Копирование библиотек Qt (windeployqt)..."
+            COMMENT "Copying Qt libraries (windeployqt)..."
         )
     endif()
 endif()

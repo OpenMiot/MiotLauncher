@@ -30,8 +30,15 @@ void Downloader::startDownload(const QUrl &url, std::function<void(const QByteAr
     }
 }
 
-void Downloader::doStartDownload(const QUrl &url, std::function<void(const QByteArray&)> callback, std::function<void(QString)> errorCallback){
-    activeDownloads++;
+void Downloader::doStartDownload(const QUrl &url, std::function<void(const QByteArray&)> callback, std::function<void(QString)> errorCallback, int redirectCount){
+    qDebug() << "downloading " << url;
+
+    if(!redirectCount) activeDownloads++;
+
+    if (redirectCount > 10) {
+        errorCallback("Too many redirects");
+        return;
+    }
 
     QNetworkRequest request(url);
     QNetworkReply *reply = manager->get(request);
@@ -39,7 +46,29 @@ void Downloader::doStartDownload(const QUrl &url, std::function<void(const QByte
     emit downloadStarted(url, activeDownloads);
 
     connect(reply, &QNetworkReply::finished, this,
-        [reply, callback, errorCallback, this](){
+        [reply, callback, errorCallback, this, redirectCount, url](){
+            QVariant status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
+            int statusCode = status.toInt();
+
+            qDebug() << statusCode << " " << url << (300 <= statusCode && statusCode < 400);
+
+            if (300 <= statusCode && statusCode < 400) {
+                QUrl newUrl = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
+                if (!newUrl.isValid()) {
+                    errorCallback("Invalid redirect");
+                    reply->deleteLater();
+                    onDownloadFinished();
+                    return;
+                }
+                if (newUrl.isRelative()) {
+                    newUrl = url.resolved(newUrl);
+                }
+                reply->deleteLater();
+                qDebug() << "redirect " << newUrl;
+                return doStartDownload(newUrl, callback, errorCallback, redirectCount + 1);;
+            }
+
+
             if (reply->error() == QNetworkReply::NoError) {
                 callback(reply->readAll());
             } else {

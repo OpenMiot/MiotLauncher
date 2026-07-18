@@ -7,13 +7,40 @@
 #include <QDesktopServices>
 #include <QUrl>
 #include <QProcess>
+#include <QOperatingSystemVersion>
 #include "../utils/minecraftlauncher.h"
+#include "visuals/fluent.h"
 
 const QString defaultAccountsFile = "{\"selected\": -1, \"accounts\": []}\n";
 const json accountsTypeMap = {
     {"microsoft", "MSA"},
     {"offline", "Офлайн"}
 };
+
+bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr *result){
+    bool proxyResult = nativeEventProxy(this, ui->windowTitle->height(), eventType, message, result);
+    return proxyResult ? true : QMainWindow::nativeEvent(eventType, message, result);
+}
+
+void MainWindow::changeEvent(QEvent *event){
+    if(event->type() == QEvent::WindowStateChange){
+        if(this->isMaximized()){
+            if (this->centralWidget()) {
+                this->centralWidget()->setContentsMargins(8, 8, 8, 8);
+            }
+        }else{
+            if (this->centralWidget()) {
+                this->centralWidget()->setContentsMargins(0, 0, 0, 0);
+            }
+            if (this->centralWidget() && this->centralWidget()->layout()) {
+                this->centralWidget()->layout()->activate();
+            }
+            this->updateGeometry();
+            this->repaint();
+        }
+    }
+    QMainWindow::changeEvent(event);
+}
 
 
 MainWindow::MainWindow(QWidget *parent)
@@ -31,6 +58,12 @@ MainWindow::MainWindow(QWidget *parent)
     trayIcon = new QSystemTrayIcon(this);
     trayIcon->setIcon(QIcon(":/icons/miot_launcher.png"));
     trayIcon->show();
+
+    applyFluent(this, this->centralWidget(), QColor(20, 20, 20, 120), {
+        {"minimize", ui->minimizeWindowButton},
+        {"maximize", ui->maximizeWindowButton},
+        {"close", ui->closeWindowButton}
+    });
 
     connect(trayIcon, &QSystemTrayIcon::messageClicked, this, [this]() {
         if (this->isMinimized()) {
@@ -115,9 +148,9 @@ void MainWindow::updateInstances(){
     }
     if(ui->instancesListWidget->count() > 0){
         ui->instancesListWidget->setCurrentItem(ui->instancesListWidget->item(0));
-        ui->playInstanceButton->setDisabled(false);
+        ui->rightPane->setDisabled(false);
     }else{
-        ui->playInstanceButton->setDisabled(true);
+        ui->rightPane->setDisabled(true);
     }
 }
 
@@ -139,6 +172,8 @@ void MainWindow::on_playInstanceButton_clicked(){
     fs::path instancePath = appdata / "instances" / instanceId.toStdString();
 
     MinecraftLauncher minecraftLauncher(instancePath);
+    qDebug() << minecraftLauncher.jvmArguments();
+    qDebug() << minecraftLauncher.gameArguments();
     minecraftLauncher.launchMinecraft();
 }
 
@@ -169,5 +204,21 @@ void MainWindow::on_openMinecraftFolder_clicked(){
     fs::path instancePath = appdata / "instances" / instanceId.toStdString();
     fs::path minecraftPath = instancePath / ".minecraft";
     QDesktopServices::openUrl(QUrl::fromLocalFile(QString::fromStdString(minecraftPath.string())));
+}
+
+
+void MainWindow::on_closeWindowButton_clicked(){
+    this->close();
+}
+
+
+void MainWindow::on_maximizeWindowButton_clicked(){
+    if(!this->isMaximized()) this->setWindowState(Qt::WindowMaximized);
+    else this->setWindowState(this->windowState() & ~Qt::WindowMaximized);
+}
+
+
+void MainWindow::on_minimizeWindowButton_clicked(){
+    this->setWindowState(Qt::WindowMinimized);
 }
 

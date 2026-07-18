@@ -4,7 +4,11 @@
 #include <QDebug>
 #include <QFile>
 #include <JlCompress.h>
+#include <quazip.h>
+#include <quazipfileinfo.h>
 #include "../../network/downloader.h"
+#include "../../core/json_overloads.h"
+#include "../visuals/fluent.h"
 
 #define VERSIONS_MANIFEST_URL "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 
@@ -18,6 +22,8 @@ CreateInstanceWindow::CreateInstanceWindow(const fs::path& appdata, DownloaderPr
     ui->setupUi(this);
     ui->versionsTableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     this->setWindowTitle(QString("Создание сборки - Miot Launcher ") + PROJECT_VERSION_STR);
+
+    applyFluent(this, nullptr, QColor(20, 20, 20, 120), {});
 
     downloaderProgressDialog->getDownloader()->startDownload(
         QUrl(VERSIONS_MANIFEST_URL),
@@ -77,7 +83,7 @@ void CreateInstanceWindow::on_buttonBox_accepted(){
     QSystemTrayIcon *_trayIcon = trayIcon;
     connect(downloader, &Downloader::allDownloadsFinished, mainWindow, [_mainWindow, _trayIcon, versionPath](){
         _trayIcon->showMessage(
-            "Miot Launcher",
+            "Установщик сборки",
             "Скачивания завершены",
             QSystemTrayIcon::Information,
             2000
@@ -92,26 +98,47 @@ void CreateInstanceWindow::on_buttonBox_accepted(){
         file.close();
         json versionMeta = json::parse(versionMetaStr.toStdString());
 
-        QString jdkVersion = QString::number(versionMeta["javaVersion"]["majorVersion"].get<int>());
-        QString jdkLatestZipPath = QString::fromStdString((versionPath / "jdkLatest.zip").string());
-        QString jdkArchiveZipPath = QString::fromStdString((versionPath / "jdkArchive.zip").string());
-        QuaZip zip(jdkLatestZipPath);
-        if (!zip.open(QuaZip::mdUnzip)) {
-            zip.close();
-            JlCompress::extractDir(jdkArchiveZipPath, QString::fromStdString((versionPath).string()));
-            QStringList fileList = JlCompress::getFileList(jdkArchiveZipPath);
-            qDebug() << fileList[0];
-            fs::rename(versionPath / fileList[0].toStdString(), versionPath / "jdk");
-        }else{
-            zip.close();
-            JlCompress::extractDir(jdkLatestZipPath, QString::fromStdString((versionPath).string()));
-            QStringList fileList = JlCompress::getFileList(jdkLatestZipPath);
-            qDebug() << fileList[0];
-            fs::rename(versionPath / QString::fromStdString(fileList[0].toStdString()).chopped(1).toStdString(), versionPath / "jdk");
+        QString jreVersion = QString::number(versionMeta["javaVersion"]["majorVersion"].get<int>());
+        QString jreZipPath = QString::fromStdString((versionPath / "jre.zip").string());
+        JlCompress::extractDir(jreZipPath, QString::fromStdString((versionPath).string()));
+        QStringList fileList = JlCompress::getFileList(jreZipPath);
+        if(!fileList.length()){
+            return _trayIcon->showMessage(
+                "Установщик сборки",
+                "Java не скачан",
+                QSystemTrayIcon::MessageIcon::Critical,
+                2000
+            );
         }
+        fs::rename(versionPath / fileList[0].toStdString(), versionPath / "jre");
         qDebug() << "Распаковано";
-        fs::remove(jdkLatestZipPath.toStdString());
-        fs::remove(jdkArchiveZipPath.toStdString());
+        fs::remove(jreZipPath.toStdString());
+
+
+        for(auto library : versionMeta["libraries"]){
+            if(library["downloads"].contains("classifiers") && library["natives"].contains(QGuiApplication::platformName().toStdString()) && library["downloads"]["classifiers"].contains(library["natives"][QGuiApplication::platformName().toStdString()].get<std::string>())){
+                auto classifier = library["downloads"]["classifiers"][library["natives"][QGuiApplication::platformName().toStdString()]];
+                fs::path libraryPath = versionPath / "libraries" / classifier["path"].get<std::string>();
+                QuaZip zip(QString::fromStdString(libraryPath.string()));
+                if (!zip.open(QuaZip::mdUnzip)) {
+                    continue;
+                }
+                QStringList filesToExtract;
+                QStringList extractExclude = library["extract"]["exclude"].get<QStringList>();
+                for(bool more = zip.goToFirstFile(); more; more = zip.goToNextFile()) {
+                    QuaZipFileInfo64 info;
+                    if(zip.getCurrentFileInfo(&info)){
+                        if(!extractExclude.contains(info.name)){
+                            filesToExtract.append(info.name);
+                        }
+                    }
+                }
+                zip.close();
+                for(auto &filename : filesToExtract){
+                    JlCompress::extractFile(zip, filename, QString::fromStdString((versionPath / "jre" / "bin" / filename.toStdString()).string()));
+                }
+            }
+        }
 
         if (_mainWindow) {
             QMetaObject::invokeMethod(_mainWindow, &MainWindow::updateInstances, Qt::QueuedConnection);
@@ -135,26 +162,52 @@ void CreateInstanceWindow::on_buttonBox_accepted(){
                 [downloader, versionPath, versionMeta](const QByteArray &data){
                     std::string assetsMetaStr = QString::fromUtf8(data).toStdString();
                     json assetsMeta = json::parse(assetsMetaStr);
+                    QString assetsId = QString::fromStdString(versionMeta["assetIndex"]["id"].get<std::string>());
+                    fs::create_directories(versionPath / "assets" / "indexes");
+                    QFile assetsIndexFile(QString::fromStdString((versionPath / "assets" / "indexes" / (assetsId.toStdString() + ".json")).string()));
+                    if(assetsIndexFile.open(QIODevice::WriteOnly)){
+                        assetsIndexFile.write(data);
+                        assetsIndexFile.flush();
+                        assetsIndexFile.close();
+                    }
                     downloader->startDownload(QString::fromStdString(versionMeta["downloads"]["client"]["url"].get<std::string>()), QString::fromStdString((versionPath / "minecraftClient.jar").string()));
-                    QString jdkVersion = QString::number(versionMeta["javaVersion"]["majorVersion"].get<int>());
-                    QString jdkLatestZipPath = QString::fromStdString((versionPath / "jdkLatest.zip").string());
-                    QString jdkArchiveZipPath = QString::fromStdString((versionPath / "jdkArchive.zip").string());
-                    downloader->startDownload(QString("https://download.oracle.com/java/") + jdkVersion + "/latest/jdk-" + jdkVersion + "_windows-x64_bin.zip", jdkLatestZipPath);
-                    downloader->startDownload(QString("https://download.oracle.com/java/") + jdkVersion + "/archive/jdk-" + jdkVersion + "_windows-x64_bin.zip", jdkArchiveZipPath);
+                    QString jreVersion = QString::number(versionMeta["javaVersion"]["majorVersion"].get<int>());
+                    QString jreZipPath = QString::fromStdString((versionPath / "jre.zip").string());
+                    downloader->startDownload(QString("https://api.adoptium.net/v3/binary/latest/%1/ga/windows/x64/jre/hotspot/normal/eclipse").arg(jreVersion), jreZipPath);
                     fs::create_directory(versionPath / "libraries");
+                    QString libraryUrl;
+                    fs::path libraryPath;
                     for(auto library : versionMeta["libraries"]){
-                        auto artifact = library["downloads"]["artifact"];
-                        QString libraryUrl = QString::fromStdString(artifact["url"].get<std::string>());
-                        fs::path libraryPath = versionPath / "libraries" / artifact["path"].get<std::string>();
-                        if(libraryPath.has_parent_path()){
-                            fs::create_directories(libraryPath.parent_path());
+                        if(library["downloads"].contains("artifact")){
+                            auto artifact = library["downloads"]["artifact"];
+                            libraryUrl = QString::fromStdString(artifact["url"].get<std::string>());
+                            libraryPath = versionPath / "libraries" / artifact["path"].get<std::string>();
+                            if(libraryPath.has_parent_path()){
+                                fs::create_directories(libraryPath.parent_path());
+                            }
+                            downloader->startDownload(libraryUrl, QString::fromStdString(libraryPath.string()));
                         }
-                        downloader->startDownload(libraryUrl, QString::fromStdString(libraryPath.string()));
+                        if(library["downloads"].contains("classifiers") && library["natives"].contains(QGuiApplication::platformName().toStdString()) && library["downloads"]["classifiers"].contains(library["natives"][QGuiApplication::platformName().toStdString()].get<std::string>())){
+                            auto classifier = library["downloads"]["classifiers"][library["natives"][QGuiApplication::platformName().toStdString()]];
+                            libraryUrl = QString::fromStdString(classifier["url"].get<std::string>());
+                            libraryPath = versionPath / "libraries" / classifier["path"].get<std::string>();
+                            if(libraryPath.has_parent_path()){
+                                fs::create_directories(libraryPath.parent_path());
+                            }
+                            downloader->startDownload(libraryUrl, QString::fromStdString(libraryPath.string()));
+                        }
                     }
                     fs::create_directory(versionPath / "assets");
                     for(auto asset : assetsMeta["objects"].items()){
-                        fs::path assetPath = versionPath / "assets" / asset.key();
                         QString hash = QString::fromStdString(asset.value()["hash"].get<std::string>());
+                        fs::path assetPath = versionPath / "assets";
+                        if(assetsId == "legacy"){
+                            assetPath /= asset.key();
+                        }else{
+                            assetPath /= "objects";
+                            assetPath /= hash.left(2).toStdString();
+                            assetPath /= hash.toStdString();
+                        }
                         if(!fs::exists(assetPath.parent_path())){
                             fs::create_directories(assetPath.parent_path());
                         }

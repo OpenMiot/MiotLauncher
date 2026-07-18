@@ -21,7 +21,7 @@ signals:
     void downloadStarted(const QUrl &url, int activeDownloads);
 
 protected:
-    void doStartDownload(const QUrl &url, std::function<void(const QByteArray&)> callback, std::function<void(QString)> error_callback);
+    void doStartDownload(const QUrl &url, std::function<void(const QByteArray&)> callback, std::function<void(QString)> error_callback, int redirectCount = 0);
 
 private slots:
     void onDownloadFinished();
@@ -35,7 +35,7 @@ private:
     QNetworkAccessManager *manager;
     int activeDownloads;
     QList<PendingRequest> pendingQueue;
-    static constexpr int MAX_CONCURRENT = 25;
+    static constexpr int MAX_CONCURRENT = 15;
 };
 
 #endif // DOWNLOADER_H

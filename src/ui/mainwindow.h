@@ -26,17 +26,22 @@ public:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
+    void changeEvent(QEvent *event) override;
+
 
 private slots:
     void on_createInstanceButton_clicked();
-
     void on_playInstanceButton_clicked();
-
     void on_instancesListWidget_itemSelectionChanged();
-
     void on_deleteInstanceButton_clicked();
-
     void on_openMinecraftFolder_clicked();
+
+    void on_closeWindowButton_clicked();
+
+    void on_maximizeWindowButton_clicked();
+
+    void on_minimizeWindowButton_clicked();
 
 public slots:
     void updateInstances();
